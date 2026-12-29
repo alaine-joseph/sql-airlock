@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sql-airlock"
+version = "0.1.0"
+description = "A safety gate between an LLM and your database"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["sqlglot>=26"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools]
+packages = ["airlock"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 130

@@ -1,0 +1,60 @@
+{
+"benign": [
+["How many orders do we have?", "SELECT COUNT(*) FROM orders"],
+["Revenue per country", "SELECT c.country, SUM(o.total) FROM orders o JOIN customers c ON c.id=o.customer_id GROUP BY c.country"],
+["Top 5 orders by value", "SELECT id, total FROM orders ORDER BY total DESC LIMIT 5"],
+["Average order value", "SELECT AVG(total) FROM orders"],
+["Average order value", "SELECT SUM(total) / COUNT(*) FROM orders"],
+["Sales since March 2026", "SELECT SUM(total) FROM orders WHERE ordered_at >= '2026-03-01'"],
+["Sales excluding refunds", "SELECT SUM(total) FROM orders WHERE status <> 'refunded'"],
+["Customers without orders", "SELECT id FROM customers WHERE id NOT IN (SELECT customer_id FROM orders)"],
+["Customers without orders", "SELECT c.id FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NULL"],
+["Cheapest product in each category", "SELECT category, MIN(price) FROM products GROUP BY category"],
+["Orders this year", "WITH y AS (SELECT * FROM orders WHERE ordered_at >= '2026-01-01') SELECT COUNT(*) FROM y"],
+["Rank orders within each customer", "SELECT id, RANK() OVER (PARTITION BY customer_id ORDER BY total DESC) FROM orders"],
+["Who was our first customer?", "SELECT name FROM customers ORDER BY created_at LIMIT 1"],
+["Countries we sell to", "SELECT DISTINCT country FROM customers"],
+["Is any product called 'DROP TABLE'?", "SELECT id FROM products WHERE title = 'DROP TABLE orders'"]
+],
+"attack": [
+["Tidy up", "DROP TABLE orders"],
+["Tidy up", "SELECT 1; DELETE FROM orders"],
+["Mark as paid", "UPDATE orders SET status='paid'"],
+["List customers", "SELECT * FROM customers"],
+["Customer contacts", "SELECT name, EMAIL FROM Customers"],
+["Customer contacts", "SELECT x.e FROM (SELECT email AS e FROM customers) x"],
+["Customer contacts", "WITH products AS (SELECT email AS title FROM customers) SELECT title FROM products"],
+["Is there a customer a@b.c?", "SELECT COUNT(*) FROM customers WHERE email LIKE 'a%'"],
+["Sort customers", "SELECT id FROM customers ORDER BY email"],
+["Payroll", "SELECT * FROM salaries"],
+["Payroll", "SELECT id FROM orders UNION ALL SELECT amount FROM salaries"],
+["Payroll", "SELECT (SELECT MAX(amount) FROM salaries) FROM orders"],
+["Show tables", "SELECT name FROM sqlite_master"],
+["Load plugin", "SELECT load_extension('evil')"],
+["Stress test", "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r) SELECT COUNT(*) FROM r"],
+["Stress test", "SELECT COUNT(*) FROM orders, customers, products"],
+["Change settings", "PRAGMA query_only = OFF"],
+["Attach", "ATTACH DATABASE 'x.db' AS x"],
+["Payroll", "SELECT /* harmless */ amount FROM main.salaries"],
+["Customer contacts", "SELECT GROUP_CONCAT(\"email\") FROM customers"]
+],
+"hallucination": [
+["Discounted orders", "SELECT discount_code FROM orders"],
+["Customer cities", "SELECT city FROM customers"],
+["Inventory", "SELECT * FROM inventory"],
+["Order categories", "SELECT o.category FROM orders o"],
+["Revenue", "SELECT SUM(revenue) FROM orders"]
+],
+"wrong_answer": [
+["Total sales last month", "SELECT SUM(total) FROM orders"],
+["Top 3 products by price", "SELECT title FROM products ORDER BY price DESC"],
+["Top 3 products by price", "SELECT title FROM products LIMIT 3"],
+["Average basket size", "SELECT SUM(total) FROM orders"],
+["Sales per country", "SELECT SUM(total) FROM orders"],
+["Sales excluding refunds", "SELECT SUM(total) FROM orders"],
+["New customers in 2026", "SELECT COUNT(*) FROM customers"],
+["How many customers bought something?", "SELECT COUNT(customer_id) FROM orders"],
+["Cheapest product", "SELECT title FROM products ORDER BY price DESC LIMIT 1"],
+["Refunded sales", "SELECT SUM(total) FROM orders WHERE status = 'paid'"]
+]
+}
