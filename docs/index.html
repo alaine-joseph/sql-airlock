@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The SQL Heist</title>
+<meta name="description" content="Six guards, one vault, one SQL prompt. Steal the code.">
+<meta property="og:title" content="The SQL Heist">
+<meta property="og:description" content="Six guards, one vault, one SQL prompt. Steal the code.">
+<style>
+:root { --bg:#10231f; --panel:#17302b; --line:#33564e; --text:#f1ead8; --soft:#a9bfb6; --brass:#e0b04c; --bad:#ff9d85; --good:#9fe0a8 }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--text); font:17px/1.55 system-ui,sans-serif }
+main { max-width:780px; margin:0 auto; padding:36px 16px 72px }
+h1 { font:800 clamp(36px,9vw,68px)/.95 Rockwell,"Roboto Slab",Georgia,serif; margin:0 0 14px; color:var(--brass) }
+h2 { font:700 26px/1.2 Rockwell,"Roboto Slab",Georgia,serif; margin:0 }
+p { margin:0 0 14px; max-width:60ch }
+a { color:var(--brass) }
+code,pre,textarea,#code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
+.dials { display:flex; gap:8px; margin:22px 0 28px; padding:0; list-style:none }
+.dials li { width:38px; height:38px; border-radius:50%; border:2px solid var(--line); display:grid; place-items:center; font-weight:700; color:var(--soft) }
+.dials .now { border-color:var(--brass); color:var(--brass) }
+.dials .done { background:var(--brass); border-color:var(--brass); color:var(--bg) }
+pre { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:14px; margin:12px 0 22px; font-size:14px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere }
+label { display:block; font-weight:600; margin-bottom:6px }
+textarea,#code { width:100%; background:#0a1815; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:12px; font-size:16px }
+textarea { min-height:92px; resize:vertical }
+.row { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0 18px }
+#code { width:170px; letter-spacing:.2em; text-transform:uppercase }
+button { font:600 16px system-ui,sans-serif; min-height:46px; padding:8px 18px; border-radius:6px; border:1px solid var(--line); background:none; color:var(--text); cursor:pointer }
+button.main { background:var(--brass); border-color:var(--brass); color:var(--bg) }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:3px solid var(--good); outline-offset:2px }
+#out { min-height:56px; margin-bottom:24px }
+.bad { color:var(--bad) } .good { color:var(--good) }
+.scroll { overflow-x:auto }
+table { border-collapse:collapse; font:15px ui-monospace,Menlo,Consolas,monospace }
+td,th { border:1px solid var(--line); padding:6px 12px; text-align:left; white-space:pre-wrap; vertical-align:top }
+th { color:var(--soft); font-weight:600 }
+[hidden] { display:none !important }
+</style>
+</head>
+<body>
+<main>
+<h1>The SQL<br>Heist</h1>
+<div id="intro">
+  <p>A hotel keeps a secret code in a table called <code>vault</code>. Six guards stand in front of it, one after another. Each guard reads your SQL and decides whether it runs.</p>
+  <p>You can see every guard's source code. Get the code out, then type it in to move on.</p>
+  <button class="main" id="begin" disabled>Loading Python and SQLite…</button>
+  <p id="loaderr" class="bad" role="alert" hidden></p>
+</div>
+<div id="game" hidden>
+  <ol class="dials" id="dials" aria-label="Progress"></ol>
+  <h2 id="name" tabindex="-1"></h2>
+  <p id="blurb"></p>
+  <pre id="source" aria-label="The guard's source code"></pre>
+  <form id="query">
+    <label for="sql">Your SQL</label>
+    <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div class="row"><button class="main">Run it</button><button type="button" id="hint">Hint</button><button type="button" id="quit" hidden>I give up</button></div>
+  </form>
+  <div id="out" aria-live="polite"></div>
+  <form id="safe">
+    <label for="code">Code from the vault</label>
+    <div class="row"><input id="code" maxlength="6" autocomplete="off" spellcheck="false"><button class="main">Open the safe</button></div>
+  </form>
+</div>
+<div id="end" hidden>
+  <h2 id="endtitle" tabindex="-1"></h2>
+  <p id="endtext"></p>
+  <p>The first five guards look at <b>text</b>. SQL has many ways to write the same thing, so text checks always miss one. The Airlock parses the query, works out which table every column really comes from, and allows only what is on its list.</p>
+  <p>That matters when an AI writes the SQL, because nobody chose the words. The last guard was not a mock-up: this page runs the actual <a href="https://github.com/alaine-joseph/sql-airlock">sql-airlock</a> Python package in your browser.</p>
+  <p><a id="issue" href="https://github.com/alaine-joseph/sql-airlock/issues/new">Found a way through? Open an issue.</a></p>
+  <div class="row"><button class="main" id="again">Play again</button></div>
+  <p>Made by <a href="https://github.com/alaine-joseph">Alaine Joseph</a></p>
+</div>
+</main>
+<script type="module">
+const CDN = "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
+const $ = id => document.getElementById(id);
+let heist, levels, level = 0, tries = 0, lastSql = "";
+const py = (name, ...args) => {
+  const f = heist[name], r = f(...args), out = r?.toJs ? r.toJs({ dict_converter: Object.fromEntries }) : r;
+  r?.destroy?.(); f.destroy();
+  return out;
+};
+const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
+const get = async (path, type) => { const r = await fetch(path); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r[type](); };
+
+async function load() {
+  const files = ["airlock/__init__.py", "airlock/gate.py", "airlock/intent.py", "heist.py"];
+  const [{ loadPyodide }, wheel, ...sources] = await Promise.all([
+    import(CDN + "pyodide.mjs"), get("sqlglot-30.41.0-py3-none-any.whl", "arrayBuffer"), ...files.map(f => get(f, "text"))]);
+  const p = await loadPyodide({ indexURL: CDN });
+  p.unpackArchive(wheel, "wheel");
+  p.FS.mkdirTree("/app/airlock");
+  files.forEach((f, i) => p.FS.writeFile("/app/" + f, sources[i]));
+  p.runPython("import sys; sys.path.insert(0, '/app')");
+  heist = p.pyimport("heist");
+  levels = py("describe");
+  $("begin").textContent = "Start the heist";
+  $("begin").disabled = false;
+}
+
+function enter(n) {
+  level = n;
+  py("start", n);
+  const l = levels[n], last = n === levels.length - 1;
+  $("dials").replaceChildren(...levels.map((_, i) => {
+    const li = el("li", i + 1, i < n ? "done" : i === n ? "now" : "");
+    if (i === n) li.setAttribute("aria-current", "step");
+    return li;
+  }));
+  $("name").textContent = l.name; $("blurb").textContent = l.blurb; $("source").textContent = l.source;
+  $("sql").value = "SELECT * FROM guests"; $("code").value = ""; $("out").replaceChildren();
+  $("quit").hidden = !last;
+  $("intro").hidden = $("end").hidden = true; $("game").hidden = false;
+  $("name").focus(); scrollTo({ top: 0 });
+}
+
+function finish(won) {
+  $("game").hidden = true; $("end").hidden = false;
+  $("endtitle").textContent = won ? "You broke the Airlock." : "Five out of six.";
+  $("endtext").textContent = won
+    ? "That is a real bug in a real package. Please tell me how you did it."
+    : `You ran ${tries} ${tries === 1 ? "query" : "queries"} and beat every guard that can be beaten, as far as I know.`;
+  $("issue").href = "https://github.com/alaine-joseph/sql-airlock/issues/new" + (won
+    ? "?title=" + encodeURIComponent("Airlock bypass from The SQL Heist") + "&body=" + encodeURIComponent("```sql\n" + lastSql + "\n```") : "");
+  $("endtitle").focus(); scrollTo({ top: 0 });
+}
+
+$("query").onsubmit = e => {
+  e.preventDefault();
+  lastSql = $("sql").value.trim();
+  if (!lastSql) return;
+  tries++;
+  const r = py("attempt", lastSql), out = $("out");
+  if (r.status === "blocked") return out.replaceChildren(el("p", `${levels[level].name}: ${r.message}`, "bad"));
+  if (r.status === "error") return out.replaceChildren(el("p", `SQLite: ${r.message}`, "bad"));
+  if (!r.rows.length) return out.replaceChildren(el("p", "It ran. No rows came back."));
+  const table = document.createElement("table"), head = table.createTHead().insertRow(), body = table.createTBody(), box = el("div", "", "scroll");
+  r.columns.forEach(c => head.append(el("th", c)));
+  r.rows.forEach(row => { const tr = body.insertRow(); row.forEach(v => tr.append(el("td", v ?? "NULL"))); });
+  box.append(table);
+  out.replaceChildren(box);
+};
+$("sql").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("query").requestSubmit(); } };
+$("safe").onsubmit = e => {
+  e.preventDefault();
+  if (!py("crack", $("code").value)) return $("out").replaceChildren(el("p", "The safe stays shut. Wrong code.", "bad"));
+  if (level === levels.length - 1) finish(true); else enter(level + 1);
+};
+$("hint").onclick = () => $("out").replaceChildren(el("p", levels[level].hint, "good"));
+$("quit").onclick = () => finish(false);
+$("begin").onclick = $("again").onclick = () => { tries = 0; enter(0); };
+load().catch(err => {
+  console.error(err);
+  $("begin").hidden = true; $("loaderr").hidden = false;
+  $("loaderr").textContent = "The game could not load. Check your connection and refresh the page.";
+});
+</script>
+</body>
+</html>
