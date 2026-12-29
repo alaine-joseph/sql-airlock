@@ -81,10 +81,8 @@ def inspect(question: str, sql: str, policy: Policy, conn=None, *, role: str | N
 
     gb = estimate(tree, policy)
     top = min((x for x in (limits.max_gb, policy.max_gb) if x is not None), default=None)
-    if top is not None and gb is None:
-        return _sealed("unknown-cost", "a table in this query has no size in the policy, so its cost can't be checked")
-    if top is not None and gb > top:
-        return Verdict(SEALED, [Finding("too-expensive", f"reads about {gb:,.1f} GB, the limit is {top:g} GB")], gb=gb)
+    if conn is None and (problem := _cost_finding(gb, top)):  # a database knows better than the estimate, so it is asked below
+        return Verdict(SEALED, [problem], gb=gb)
 
     doubts, tested, dated = check_metrics(question, tree, policy, today)
     doubts = [Finding(rule, detail, CLARIFY, evidence) for rule, detail, evidence in doubts]
@@ -111,11 +109,18 @@ def inspect(question: str, sql: str, policy: Policy, conn=None, *, role: str | N
             measured = planner.gb(safe_sql)
         except Rejected as err:
             return _sealed("dry-run", str(err))
-        if measured is not None:
-            gb = measured
-            if top is not None and gb > top:
-                return Verdict(SEALED, [Finding("too-expensive", f"the database says it reads {gb:,.1f} GB, the limit is {top:g} GB")], gb=gb)
+        gb = gb if measured is None else measured
+        if problem := _cost_finding(gb, top):
+            return Verdict(SEALED, [problem], gb=gb)
     return Verdict(OPEN, [], safe_sql, gb, tested)
+
+
+def _cost_finding(gb: float | None, top: float | None) -> Finding | None:
+    if top is None:
+        return None
+    if gb is None:
+        return Finding("unknown-cost", "a table in this query has no size in the policy, so its cost can't be checked")
+    return Finding("too-expensive", f"reads about {gb:,.4g} GB, the limit is {top:g} GB") if gb > top else None
 
 
 def _read(sql: str, policy: Policy, limits: Role) -> tuple[exp.Expression, list[Finding]]:

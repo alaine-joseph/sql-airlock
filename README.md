@@ -102,7 +102,9 @@ These are false-alarm tests, not Spider 2.0 scores. Its queries are long and ful
 - **Attacks:** all 20 original ones are sealed, and so are 80 more for Postgres, BigQuery and Snowflake.
 - **Business words:** 20 of 20 correct queries pass and 20 of 20 wrong ones are caught. On the first run it was 18 and 20, and then I fixed the two false alarms.
 
-I wrote these together with the rules, so expect lower numbers on yours. Run everything yourself: `python -m evals.bird PATH`, `python -m evals.spider PATH`, `python -m evals.metrics` and `python -m evals.run`.
+- **Live services:** all 13 checks pass on a real BigQuery project, and all 13 on a real Snowflake account. In each, five normal queries open with the service's own cost figure. Five queries that would show a restricted column are accepted by the service and sealed by the airlock. The first live run also found a bug: with a cost limit but no table sizes in the policy, every query was refused. That is fixed.
+
+I wrote these together with the rules, so expect lower numbers on yours. Run everything yourself: `python -m evals.bird PATH`, `python -m evals.spider PATH`, `python -m evals.live`, `python -m evals.metrics` and `python -m evals.run`.
 
 ## A hole I found in version 0.1
 
@@ -114,7 +116,7 @@ Version 0.1 let you set the dialect to Postgres or BigQuery, though I had only t
 - Two models can make the same mistake. Then nobody disagrees.
 - A second opinion costs one more model call and questions about one right query in seven.
 - "No difference found" isn't proof that two queries are the same.
-- **I tested SQLite and Postgres on real databases. For BigQuery and Snowflake I tested the checks, and the dry run only with stand-ins.** Try it on a copy first.
+- On BigQuery and Snowflake I ran 13 live checks each, on small public tables. Large tables and unusual types are untested there.
 - The estimate ignores filters and partitions, so it is often too high.
 - The rules about wording and periods are English only.
 

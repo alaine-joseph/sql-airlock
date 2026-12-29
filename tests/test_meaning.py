@@ -149,3 +149,23 @@ def test_false_alarms_found_by_the_benchmarks_stay_fixed(question, sql):
 def test_intent_still_catches_what_it_did():
     assert lint_intent and inspect("Sales per country", "SELECT SUM(total) FROM orders", POLICY).status == "CLARIFY"
     assert Role().tables is None
+
+
+class Planner:
+    def __init__(self, gb):
+        self.answer = gb
+
+    def gb(self, sql):
+        return self.answer
+
+
+@pytest.mark.parametrize("measured,stats,rule", [
+    (0.5, {}, None),                                     # the database knows, so no sizes are needed
+    (5, {}, "too-expensive"),
+    (0.5, {"t": Stats(10**12)}, None),                   # its answer beats the estimate, which ignores partitions
+    (None, {}, "unknown-cost"),                          # SQLite gives no figure
+    (None, {"t": Stats(10**12)}, "too-expensive"),
+])
+def test_the_database_has_the_last_word_on_cost(measured, stats, rule):
+    v = inspect("x", "SELECT a FROM t", Policy({"t": {"a": "INT"}}, max_gb=1, stats=stats), Planner(measured))
+    assert (v.findings[0].rule if v.findings else None) == rule

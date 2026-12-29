@@ -57,6 +57,7 @@ pip install -e ".[dev]"
 | `python -m evals.metrics` | Scores 40 queries against the business words in `examples/shop.json` |
 | `python -m evals.bird PATH` | Scores the queries of 13 AI systems from a clone of BIRD Mini-Dev, in about 20 seconds |
 | `python -m evals.spider PATH` | Counts false alarms on expert queries from a clone of Spider 2.0 |
+| `python -m evals.live --bigquery PROJECT --snowflake HOST` | Checks both planners on the real services, with dry runs only |
 | `python build_docs.py` | Copies the package into `docs/` for the web pages |
 | `pytest -q` | Runs the tests |
 | `ruff check .` | Runs the linter |
@@ -103,7 +104,7 @@ The findings are also useful as feedback to the model. Send them back and ask fo
 | Resolve | Every column belongs to a known table | `SEALED` |
 | Access | Tables are on the allowlist and in the role, and no restricted column or whole row is used | `SEALED` |
 | Joins | Every join links two tables | `SEALED` |
-| Estimate | The query reads less than the limit (only if the policy has one) | `SEALED` |
+| Estimate | The query reads less than the limit (only if the policy has one, and no `conn` is passed) | `SEALED` |
 | Business words | Rows that shouldn't count don't change the answer | `CLARIFY` |
 | Intent | The question's time window, "top N", average, grouping and exclusions left a trace | `CLARIFY` |
 | Second opinion | Another query gives the same answers (only if you pass `second`) | `CLARIFY` |
@@ -241,10 +242,10 @@ A filter covers one table. If orders should be limited to German customers too, 
 |---|---|---|
 | `SqlitePlanner` | `EXPLAIN QUERY PLAN` | SQLite |
 | `PostgresPlanner` | `EXPLAIN`, and the size of each table | Postgres 16 |
-| `BigQueryPlanner` | a free dry run | a stand-in |
-| `SnowflakePlanner` | `EXPLAIN USING JSON` | a stand-in |
+| `BigQueryPlanner` | a free dry run | a live project, December 2026 |
+| `SnowflakePlanner` | `EXPLAIN USING JSON` | a live account, December 2026 |
 
-Pass one as `conn`. `BigQueryPlanner` refuses a job configuration that isn't a dry run.
+Pass one as `conn`. Its figure is then used instead of the estimate, so the policy needs no table sizes. `BigQueryPlanner` refuses a job configuration that isn't a dry run.
 
 ## Agents
 
@@ -433,12 +434,12 @@ To add a case, append `["question", "SQL"]` to a group in `evals/cases.json`.
 - **Without a definition or a second query, wrong logic with the right shape passes.** See the results in the README.
 - **Invented data can miss a difference** that only shows up in rare data.
 - **The rules about wording and periods are in English.**
-- **BigQuery and Snowflake were tested without a live account.** The MCP server only serves SQLite.
+- **The live tests on BigQuery and Snowflake are small:** 13 checks each on public example tables. CI doesn't repeat them, because they need an account.
+- **The MCP server only serves SQLite.**
 - **Names that differ only in upper and lower case are treated as the same.** Snowflake allows two such tables, and the policy can't tell them apart.
 - **It is no replacement for database permissions.** Keep a statement timeout and read-only credentials.
 
 ## What I would add next
 
-1. A test with live BigQuery and Snowflake accounts.
-2. BIRD's own databases, to count wrong answers exactly as BIRD does.
-3. A suggestion for new business words, based on the questions people ask and the doubts they get.
+1. BIRD's own databases, to count wrong answers exactly as BIRD does.
+2. A suggestion for new business words, based on the questions people ask and the doubts they get.
