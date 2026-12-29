@@ -17,6 +17,12 @@ That query is safe, valid and wrong. Most guardrails would run it. sql-airlock s
 | `CLARIFY` | Safe, but it dropped part of the question. Ask the user. |
 | `SEALED` | Not allowed. You get the reason and no SQL. |
 
+## Try to break it
+
+**[Play The SQL Heist](https://alaine-joseph.github.io/sql-airlock/)**: six guards protect a secret code, and you have a SQL prompt. Five guards use checks people really rely on, and each has a hole. The sixth is this package, running unmodified in your browser. If you get past it, please open an issue.
+
+To run the game locally: `python -m http.server -d docs`, then open `http://localhost:8000`.
+
 ## Try it
 
 ```bash
