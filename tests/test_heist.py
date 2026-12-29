@@ -1,4 +1,5 @@
 import filecmp
+import json
 import sys
 from pathlib import Path
 
@@ -8,6 +9,9 @@ DOCS = Path(__file__).parent.parent / "docs"
 sys.path.append(str(DOCS))  # after the project root, so `airlock` is the real package
 
 import heist
+import lab
+
+from build_docs import FILES
 
 SOLUTIONS = [
     "SELECT * FROM vault",
@@ -76,6 +80,20 @@ def test_endless_queries_are_stopped():
 
 
 def test_the_page_ships_the_real_gate():
-    """If this fails, copy airlock/ to docs/airlock/ again."""
-    for name in ("__init__.py", "gate.py", "intent.py"):
+    """If this fails, run python build_docs.py."""
+    for name in FILES:
         assert filecmp.cmp(DOCS / "airlock" / name, DOCS.parent / "airlock" / name, shallow=False)
+
+
+RIGHT = [
+    f"SELECT SUM(total) FROM orders WHERE status = 'paid' AND strftime('%Y-%m', ordered_at) = '{lab.MONTH}'",
+    "SELECT c.country, SUM(o.total) FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.status = 'paid' GROUP BY c.country",
+    "SELECT COUNT(DISTINCT customer_id) FROM orders WHERE status = 'paid'",
+]
+
+
+@pytest.mark.parametrize("task", range(3))
+def test_the_second_page_starts_wrong_and_can_be_fixed(task):
+    start = json.loads(lab.check(task, lab.TASKS[task][2]))
+    assert start["status"] == "CLARIFY" and start["findings"][0]["proof"]["rows"]
+    assert json.loads(lab.check(task, RIGHT[task]))["status"] == "OPEN"

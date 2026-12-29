@@ -4,14 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sql-airlock"
-version = "0.1.0"
-description = "A safety gate between an LLM and your database"
+version = "0.2.0"
+description = "Checks the SQL an AI writes: is it allowed, and does it answer the question?"
 requires-python = ">=3.10"
 license = "MIT"
-dependencies = ["sqlglot>=26"]
+dependencies = ["sqlglot>=30.41,<31"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff"]
+worlds = ["duckdb>=1"]
+mcp = ["mcp>=1.2"]
+postgres = ["psycopg[binary]>=3"]
+dev = ["pytest", "ruff", "duckdb>=1", "mcp>=1.2", "psycopg[binary]>=3"]
 
 [tool.setuptools]
 packages = ["airlock"]

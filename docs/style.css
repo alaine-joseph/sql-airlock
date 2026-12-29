@@ -1,0 +1,34 @@
+:root { --bg:#10231f; --panel:#17302b; --line:#33564e; --text:#f1ead8; --soft:#a9bfb6; --brass:#e0b04c; --bad:#ff9d85; --good:#9fe0a8 }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--text); font:17px/1.55 system-ui,sans-serif }
+main { max-width:780px; margin:0 auto; padding:36px 16px 72px }
+h1 { font:800 clamp(36px,9vw,68px)/.95 Rockwell,"Roboto Slab",Georgia,serif; margin:0 0 14px; color:var(--brass) }
+h2 { font:700 26px/1.2 Rockwell,"Roboto Slab",Georgia,serif; margin:0 }
+p { margin:0 0 14px; max-width:60ch }
+a { color:var(--brass) }
+code,pre,textarea,#code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
+.dials { display:flex; gap:8px; margin:22px 0 28px; padding:0; list-style:none }
+.dials li { width:38px; height:38px; border-radius:50%; border:2px solid var(--line); display:grid; place-items:center; font-weight:700; color:var(--soft) }
+.dials .now { border-color:var(--brass); color:var(--brass) }
+.dials .done { background:var(--brass); border-color:var(--brass); color:var(--bg) }
+pre { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:14px; margin:12px 0 22px; font-size:14px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere }
+label { display:block; font-weight:600; margin-bottom:6px }
+textarea,#code { width:100%; background:#0a1815; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:12px; font-size:16px }
+textarea { min-height:92px; resize:vertical }
+.row { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0 18px }
+#code { width:170px; letter-spacing:.2em; text-transform:uppercase }
+button { font:600 16px system-ui,sans-serif; min-height:46px; padding:8px 18px; border-radius:6px; border:1px solid var(--line); background:none; color:var(--text); cursor:pointer }
+button.main { background:var(--brass); border-color:var(--brass); color:var(--bg) }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:3px solid var(--good); outline-offset:2px }
+#out { min-height:56px; margin-bottom:24px }
+.bad { color:var(--bad) } .good { color:var(--good) }
+.scroll { overflow-x:auto }
+table { border-collapse:collapse; font:15px ui-monospace,Menlo,Consolas,monospace }
+td,th { border:1px solid var(--line); padding:6px 12px; text-align:left; white-space:pre-wrap; vertical-align:top }
+th { color:var(--soft); font-weight:600 }
+[hidden] { display:none !important }
+.tasks { display:grid; gap:10px; margin:0 0 26px }
+.tasks button { text-align:left; font-weight:500 } .tasks button[aria-pressed=true] { border-color:var(--brass); color:var(--brass) }
+.verdict { font:700 24px/1.25 Rockwell,"Roboto Slab",Georgia,serif; margin:0 0 10px }
+.proof { border-left:4px solid var(--bad); padding:2px 0 2px 16px; margin:0 0 22px }

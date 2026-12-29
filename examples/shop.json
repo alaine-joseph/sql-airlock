@@ -1,0 +1,29 @@
+{
+  "dialect": "sqlite",
+  "schema": {
+    "customers": {"id": "INT", "name": "TEXT", "email": "TEXT", "country": "TEXT", "created_at": "TEXT"},
+    "orders": {"id": "INT", "customer_id": "INT", "status": "TEXT", "total": "REAL", "ordered_at": "TEXT"},
+    "products": {"id": "INT", "title": "TEXT", "category": "TEXT", "price": "REAL"}
+  },
+  "blocked_columns": ["customers.email"],
+  "max_rows": 100,
+  "examples": {"orders.status": ["paid", "refunded", "cancelled"], "customers.country": ["DE", "IN"]},
+  "metrics": {
+    "sales": {"words": ["sales", "revenue"], "table": "orders", "where": "status = 'paid'", "time": "ordered_at",
+              "means": "paid orders only, not refunded or cancelled ones"},
+    "refunds": {"words": ["refunds", "refunded sales", "refunded orders"], "table": "orders", "where": "status = 'refunded'", "time": "ordered_at",
+                "means": "orders with the status refunded"},
+    "buyers": {"words": ["buyers", "customers who bought", "customers bought"], "table": "orders", "where": "status = 'paid'", "time": "ordered_at",
+               "once_per": "customer_id", "means": "people with at least one paid order, each counted once"},
+    "new customers": {"words": ["new customers", "signups"], "table": "customers", "time": "created_at", "means": "customers by the day they registered"}
+  },
+  "roles": {
+    "analyst": {"max_gb": 5},
+    "germany": {"tables": ["customers", "orders"], "blocked_columns": ["customers.name"], "row_filters": {"customers": "country = :country"}, "max_rows": 20}
+  },
+  "stats": {
+    "customers": {"rows": 2000000, "bytes_per_row": {"name": 20, "email": 30, "country": 2, "created_at": 10}},
+    "orders": {"rows": 40000000, "bytes_per_row": {"status": 8, "ordered_at": 10}},
+    "products": {"rows": 5000}
+  }
+}

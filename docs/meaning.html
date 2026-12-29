@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safe SQL, wrong answer</title>
+<meta name="description" content="A query can be safe, run without errors and still be wrong. Write one, and see the row that proves it.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Safe SQL,<br>wrong answer</h1>
+<p>These queries are harmless and run without errors. Each one gives the wrong number. Find the mistake, or let the airlock show you.</p>
+<div class="tasks" id="tasks" role="group" aria-label="Question"></div>
+<p id="means"></p>
+<pre aria-label="Tables">customers (id, name, country)
+orders (id, customer_id, status, total, ordered_at)</pre>
+<form id="form">
+  <label for="sql">The SQL an AI might write</label>
+  <textarea id="sql" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <div class="row"><button class="main" id="go" disabled>Loading Python…</button></div>
+</form>
+<div id="out" aria-live="polite"></div>
+<h2>How does it know?</h2>
+<p>It doesn’t compare your text with a correct query. It invents a small database and runs your query. Then it takes away rows that shouldn’t matter, such as a refunded order, and runs it again. If the answer changes, your query was counting something it shouldn’t.</p>
+<p>So you can write a correct query in any way you like, and it will pass.</p>
+<p>That needs someone to define words like “sales” once. Without definitions, the airlock can compare queries from two AI models. On 3,354 real queries by 13 AI systems, that stopped 82% of the wrong ones. It also questioned 15% of the right ones.</p>
+<p><a href="https://github.com/alaine-joseph/sql-airlock#does-it-work">How I measured that</a> · <a href="./">Play The SQL Heist</a> · Made by <a href="https://github.com/alaine-joseph">Alaine Joseph</a></p>
+</main>
+<script type="module">
+const CDN = "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const get = async (path, type) => { const r = await fetch(path); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r[type](); };
+let lab, tasks, now = 0;
+
+function table(head, rows) {
+  const t = document.createElement("table"), h = t.createTHead().insertRow(), b = t.createTBody(), box = el("div", null, "scroll");
+  head.forEach(c => h.append(el("th", c)));
+  rows.forEach(r => { const tr = b.insertRow(); r.forEach(v => tr.append(el("td", v ?? "NULL"))); });
+  box.append(t);
+  return box;
+}
+const answer = rows => rows.length ? rows.map(r => r.map(v => v ?? "NULL").join(" ")).join(", ") : "nothing";
+
+function choose(i) {
+  now = i;
+  [...$("tasks").children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+  $("means").textContent = tasks[i][1]; $("sql").value = tasks[i][2]; $("out").replaceChildren();
+}
+async function load() {
+  const files = ["__init__", "policy", "worlds", "compare", "contract", "cost", "intent", "gate"].map(f => `airlock/${f}.py`).concat("lab.py");
+  const [{ loadPyodide }, wheel, ...sources] = await Promise.all([
+    import(CDN + "pyodide.mjs"), get("sqlglot-30.41.0-py3-none-any.whl", "arrayBuffer"), ...files.map(f => get(f, "text"))]);
+  const p = await loadPyodide({ indexURL: CDN });
+  p.unpackArchive(wheel, "wheel");
+  p.FS.mkdirTree("/app/airlock");
+  files.forEach((f, i) => p.FS.writeFile("/app/" + f, sources[i]));
+  p.runPython("import sys; sys.path.insert(0, '/app')");
+  lab = p.pyimport("lab");
+  tasks = JSON.parse(lab.tasks());
+  $("tasks").replaceChildren(...tasks.map((t, i) => { const b = el("button", t[0]); b.type = "button"; b.onclick = () => choose(i); return b; }));
+  choose(0);
+  $("go").textContent = "Check this query"; $("go").disabled = false;
+}
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const r = JSON.parse(lab.check(now, $("sql").value)), out = $("out");
+  if (r.status === "OPEN") return out.replaceChildren(el("p", "It passes.", "verdict good"), el("p", "Taking away the rows that shouldn’t matter didn’t change the answer, and taking away the ones that should did."));
+  out.replaceChildren(el("p", r.status === "CLARIFY" ? "It would run, and the answer would be wrong." : "This one isn’t allowed to run.", "verdict bad"));
+  for (const f of r.findings) {
+    const box = el("div", null, "proof");
+    box.append(el("p", f.detail[0].toUpperCase() + f.detail.slice(1) + "."));
+    if (f.proof) {
+      const twice = f.rule === "metric-once";
+      box.append(table(f.proof.columns, f.proof.rows), el("p"), el("p", `${twice ? "Without" : "With"} this row your query says ${answer(f.proof.answer)}. ${twice ? "With" : "Without"} it, ${answer(f.proof.other)}.`));
+    }
+    out.append(box);
+  }
+};
+load().catch(err => { console.error(err); $("go").textContent = "Could not load"; $("out").replaceChildren(el("p", "The page could not load. Check your connection and refresh.", "bad")); });
+</script>
+</body>
+</html>
