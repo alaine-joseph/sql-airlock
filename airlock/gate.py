@@ -101,10 +101,24 @@ def _structure_findings(tree: exp.Expression) -> list[Finding]:
     for node in tree.find_all(exp.Anonymous):
         out.append(Finding("unknown-function", f"{node.name}() is not a recognised function"))
     for select in tree.find_all(exp.Select):
-        for join in select.args.get("joins") or []:
-            if not join.args.get("on") and not join.args.get("using") and not select.args.get("where"):
-                out.append(Finding("cartesian-join", f"no join condition for {join.this.sql()}"))
+        joins = select.args.get("joins") or []
+        # Comma joins put their condition in WHERE, so count comparisons between two columns there.
+        where = select.args.get("where")
+        links = sum(_links_columns(c) for c in where.find_all(exp.Predicate)) if where else 0
+        for join in joins:
+            on = join.args.get("on")
+            if join.args.get("using") or (on and any(map(_links_columns, on.find_all(exp.Predicate)))):
+                continue
+            if links > 0:
+                links -= 1
+                continue
+            out.append(Finding("cartesian-join", f"no join condition for {join.this.sql()}"))
     return out
+
+
+def _links_columns(predicate: exp.Expression) -> bool:
+    """True for `a.x = b.y`, false for `1 = 1` or `a.x = 5`."""
+    return isinstance(predicate, exp.Binary) and len({c.table for c in predicate.find_all(exp.Column)}) > 1
 
 
 def _access_findings(tree: exp.Expression, policy: Policy) -> list[Finding]:

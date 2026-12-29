@@ -61,6 +61,26 @@ def test_blocked_column_cannot_be_smuggled(sql):
     assert rules("x", sql) == {"blocked-column"}
 
 
-@pytest.mark.xfail(strict=True, reason="known gap: a WHERE clause that joins nothing passes the cartesian check")
-def test_trivial_where_does_not_excuse_a_cross_join():
-    assert "cartesian-join" in rules("x", "SELECT c.id FROM customers c, orders o WHERE 1=1")
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT c.id FROM customers c, orders o WHERE 1=1",
+        "SELECT c.id FROM customers c JOIN orders o ON 1=1",
+        "SELECT c.id FROM customers c, orders o WHERE c.id = 5",
+        "SELECT c.id FROM customers c, orders o, products p WHERE c.id = o.customer_id",
+    ],
+)
+def test_join_without_a_real_link_is_sealed(sql):
+    assert "cartesian-join" in rules("x", sql)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT c.id FROM customers c, orders o WHERE c.id = o.customer_id",
+        "SELECT c.id FROM customers c JOIN orders o ON c.id = o.customer_id AND o.total > 5",
+        "SELECT c.id FROM customers c JOIN orders o USING (id)",
+    ],
+)
+def test_real_joins_still_open(sql):
+    assert inspect("x", sql, POLICY, connect()).status == "OPEN"

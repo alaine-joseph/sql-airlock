@@ -63,7 +63,7 @@ The cases were written alongside the rules, and one false alarm they revealed wa
 ## Where it fails
 
 - **Wrong logic with the right shape.** Counting orders instead of distinct customers, or sorting the wrong way, passes.
-- **Trivial join conditions.** `FROM a, b WHERE 1=1` gets past the cartesian check. A test marks this gap, and the `fix/trivial-cross-join` branch closes it.
+- **Unqualified joins.** A join condition must name both tables (`a.x = b.y`), or it is sealed.
 - **English only.** The intent rules are regular expressions.
 
 Keep read-only credentials and a statement timeout in place. This is a layer, not the only one.
