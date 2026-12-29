@@ -2,14 +2,27 @@
 
 import sqlite3
 
-from .gate import Policy
+from .policy import Metric, Policy
 
 SCHEMA = {
     "customers": {"id": "INT", "name": "TEXT", "email": "TEXT", "country": "TEXT", "created_at": "TEXT"},
     "orders": {"id": "INT", "customer_id": "INT", "status": "TEXT", "total": "REAL", "ordered_at": "TEXT"},
     "products": {"id": "INT", "title": "TEXT", "category": "TEXT", "price": "REAL"},
 }
-POLICY = Policy(SCHEMA, frozenset({"customers.email"}), max_rows=100)
+POLICY = Policy(
+    SCHEMA,
+    frozenset({"customers.email"}),
+    max_rows=100,
+    examples={"orders.status": ["paid", "refunded"]},
+)
+# The same shop, with the meaning of "sales" written down.
+SHOP = Policy(
+    SCHEMA,
+    frozenset({"customers.email"}),
+    max_rows=100,
+    examples={"orders.status": ["paid", "refunded"]},
+    metrics={"sales": Metric("orders", ("sales", "revenue"), "status = 'paid'", "ordered_at", means="paid orders only")},
+)
 
 
 def connect() -> sqlite3.Connection:
