@@ -75,4 +75,6 @@ The cases were written alongside the rules, and one false alarm they revealed wa
 Keep read-only credentials and a statement timeout in place. This is a layer, not the only one.
 
 ---
+Full explanation of the design, code and tests: [documentation](DOCUMENTATION.md).
+
 Built with [Claude Code](https://claude.com/claude-code) and [sqlglot](https://github.com/tobymao/sqlglot).
